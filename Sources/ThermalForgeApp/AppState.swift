@@ -18,6 +18,13 @@ final class AppState: ObservableObject {
     @Published var useFahrenheit: Bool = UserDefaults.standard.bool(forKey: "useFahrenheit") {
         didSet { UserDefaults.standard.set(useFahrenheit, forKey: "useFahrenheit") }
     }
+    /// Show the fans' shared midpoint RPM next to the temperature in the menu bar
+    /// instead of the fan glyph — `1506 58°` rather than `58°`. Off by default: the
+    /// glyph is compact, and the readout is four characters wider, which matters on
+    /// crowded menu bars.
+    @Published var showFanRPMInMenuBar: Bool = UserDefaults.standard.bool(forKey: "showFanRPMInMenuBar") {
+        didSet { UserDefaults.standard.set(showFanRPMInMenuBar, forKey: "showFanRPMInMenuBar") }
+    }
     /// Reflects the current SMAppService login-item status so the menu toggle shows the
     /// right state. Initialized from that status as the property's DEFAULT (not reassigned
     /// in init), so `didSet` does NOT fire on launch — reading the state must never
