@@ -51,7 +51,9 @@ struct ThermalForgeApp: App {
                 state: appState.monitorState,
                 maxTemp: appState.maxTemp,
                 fahrenheit: appState.useFahrenheit,
-                needsDaemonUpdate: appState.daemonVersionMismatch != nil
+                needsDaemonUpdate: appState.daemonVersionMismatch != nil,
+                showFanRPM: appState.showFanRPMInMenuBar,
+                fans: appState.latestStatus?.fans ?? []
             )
         }
         .menuBarExtraStyle(.window)
@@ -65,26 +67,41 @@ struct MenuBarLabel: View {
     let maxTemp: Float?
     var fahrenheit: Bool = false
     var needsDaemonUpdate: Bool = false
+    /// The fans' shared midpoint RPM next to the temperature — `1120 56°` — with no
+    /// glyph to spend space on. Off by default: those extra digits cost menu bar
+    /// space, and the glyph carries the fan state for users who prefer it.
+    var showFanRPM: Bool = false
+    var fans: [ThermalStatus.FanStatus] = []
 
     var body: some View {
-        HStack(spacing: 3) {
-            Image(systemName: iconName)
-                .overlay(alignment: .topTrailing) {
-                    // Small dot when the daemon is out of sync — visible without
-                    // opening the menu, for users who never touch the CLI.
-                    if needsDaemonUpdate {
-                        Circle()
-                            .fill(.orange)
-                            .frame(width: 5, height: 5)
-                            .offset(x: 3, y: -2)
-                    }
+        Image(nsImage: MenuBarLabelImage.make(glyph: showFanRPM ? nil : iconName, text: labelText))
+            .accessibilityLabel(MenuBarLabelImage.accessibilityLabel(glyph: iconName, text: labelText))
+            .overlay(alignment: .topTrailing) {
+                // Small dot when the daemon is out of sync — visible without
+                // opening the menu, for users who never touch the CLI. An overlay,
+                // so it cannot change the item's fixed width.
+                if needsDaemonUpdate {
+                    Circle()
+                        .fill(.orange)
+                        .frame(width: 5, height: 5)
+                        .offset(x: 3, y: -2)
+                } else if showFanRPM && state == .safetyOverride {
+                    // The readout mode has no glyph, so without this the 95 °C
+                    // override would be invisible until the menu was opened.
+                    Circle()
+                        .fill(.red)
+                        .frame(width: 5, height: 5)
+                        .offset(x: 3, y: -2)
                 }
-            if let tempC = maxTemp {
-                let display = fahrenheit ? tempC * 9 / 5 + 32 : tempC
-                Text("\(Int(display))°")
-                    .font(.system(.caption, design: .monospaced))
             }
-        }
+    }
+
+    /// `1120 56°` with the readout on, `56°` with it off. The readout is the
+    /// tighter of the two: it already says whether the fans are turning, so it
+    /// takes no room for an icon and the number sits right against the degrees.
+    private var labelText: String {
+        let temp = MenuBarFields.tempField(maxTemp, fahrenheit: fahrenheit)
+        return showFanRPM ? MenuBarFields.rpmField(fans) + " " + temp : temp
     }
 
     private var iconName: String {
@@ -95,3 +112,4 @@ struct MenuBarLabel: View {
         }
     }
 }
+
